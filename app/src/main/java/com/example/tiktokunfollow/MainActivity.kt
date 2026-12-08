@@ -33,6 +33,15 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
+        findViewById<Button>(R.id.btnShowFloating).setOnClickListener {
+            if (!isAccessibilityServiceEnabled()) {
+                Toast.makeText(this, "Ative o serviço de acessibilidade primeiro", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            sendBroadcast(Intent(TikTokUnfollowService.ACTION_SHOW_OVERLAY))
+            Toast.makeText(this, "Botão flutuante exibido", Toast.LENGTH_SHORT).show()
+        }
+
         findViewById<Button>(R.id.btnSaveConfig).setOnClickListener {
             val limit = etMaxLimit.text.toString().toIntOrNull()
             val delay = etDelayMs.text.toString().toLongOrNull()
