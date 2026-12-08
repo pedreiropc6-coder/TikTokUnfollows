@@ -9,6 +9,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <ImageView
+            android:layout_width="120dp"
+            android:layout_height="120dp"
+            android:layout_gravity="center_horizontal"
+            android:src="@drawable/logo"
+            android:contentDescription="Logo do TikTok Unfollow Helper"
+            android:paddingBottom="8dp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -30,6 +38,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Ativar Serviço de Acessibilidade" />
+
+        <Button
+            android:id="@+id/btnShowFloating"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Mostrar botão flutuante" />
 
         <TextView
             android:layout_width="match_parent"
@@ -74,6 +89,6 @@
             android:text="Como usar:
 1. Ative o Serviço de Acessibilidade acima.
 2. Abra o TikTok, vá ao seu Perfil e entre na aba Seguindo.
-3. Um botão flutuante aparecerá no canto da tela para Iniciar/Pausar." />
+3. Um botão flutuante aparecerá para Iniciar/Pausar. Arraste ele para onde quiser e toque no ✕ para fechar. Para mostrar de novo, toque em Mostrar botão flutuante aqui no app." />
     </LinearLayout>
 </ScrollView>
