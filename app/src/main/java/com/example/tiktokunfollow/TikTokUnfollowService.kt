@@ -2,6 +2,10 @@ package com.example.tiktokunfollow
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -9,17 +13,28 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import kotlin.math.abs
 import kotlin.random.Random
 
 class TikTokUnfollowService : AccessibilityService() {
 
+    companion object {
+        const val ACTION_SHOW_OVERLAY = "com.example.tiktokunfollow.SHOW_OVERLAY"
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
-    private var floatingButton: Button? = null
+    private var floatingContainer: LinearLayout? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
+    private var mainButton: TextView? = null
+    private var closeButton: TextView? = null
 
     private var isRunning = false
     private var unfollowedCount = 0
@@ -35,8 +50,20 @@ class TikTokUnfollowService : AccessibilityService() {
         }
     }
 
+    private val showOverlayReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            setupFloatingOverlay()
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        ContextCompat.registerReceiver(
+            this,
+            showOverlayReceiver,
+            IntentFilter(ACTION_SHOW_OVERLAY),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         setupFloatingOverlay()
     }
 
@@ -50,27 +77,92 @@ class TikTokUnfollowService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
-        stopAutomation()
-        floatingButton?.let { button ->
-            try {
-                windowManager?.removeView(button)
-            } catch (_: IllegalArgumentException) {
-                // A sobreposição já pode ter sido removida pelo Android.
-            }
-            floatingButton = null
+        try {
+            unregisterReceiver(showOverlayReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Receptor já removido.
         }
+        stopAutomation()
+        hideFloatingOverlay()
     }
 
     private fun setupFloatingOverlay() {
+        if (floatingContainer != null) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val btn = Button(this).apply {
+
+        val main = TextView(this).apply {
             text = "Iniciar (0)"
             textSize = 12f
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#E91E63"))
             setPadding(24, 14, 24, 14)
-            setOnClickListener {
-                if (isRunning) stopAutomation() else startAutomation()
+        }
+        val close = TextView(this).apply {
+            text = "✕"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#B00020"))
+            setPadding(18, 14, 18, 14)
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(main)
+            addView(close)
+        }
+        mainButton = main
+        closeButton = close
+
+        // Toque: arrastar move o flutuante; toque curto liga/pausa ou fecha.
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = 0
+        var startY = 0
+        var dragging = false
+        container.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = overlayParams?.x ?: 0
+                    startY = overlayParams?.y ?: 0
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!dragging && (abs(dx) > 15f || abs(dy) > 15f)) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        overlayParams?.x = startX + dx.toInt()
+                        overlayParams?.y = startY + dy.toInt()
+                        overlayParams?.let { windowManager?.updateViewLayout(container, it) }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!dragging) {
+                        val loc = IntArray(2)
+                        closeButton?.getLocationOnScreen(loc)
+                        val closeRect = Rect(
+                            loc[0], loc[1],
+                            loc[0] + (closeButton?.width ?: 0),
+                            loc[1] + (closeButton?.height ?: 0)
+                        )
+                        if (closeRect.contains(event.rawX.toInt(), event.rawY.toInt())) {
+                            hideFloatingOverlay()
+                        } else if (isRunning) {
+                            stopAutomation()
+                        } else {
+                            startAutomation()
+                        }
+                    }
+                    dragging = false
+                    true
+                }
+                else -> false
             }
         }
 
@@ -86,8 +178,24 @@ class TikTokUnfollowService : AccessibilityService() {
             y = 220
         }
 
-        windowManager?.addView(btn, params)
-        floatingButton = btn
+        windowManager?.addView(container, params)
+        floatingContainer = container
+        overlayParams = params
+    }
+
+    private fun hideFloatingOverlay() {
+        stopAutomation()
+        floatingContainer?.let { container ->
+            try {
+                windowManager?.removeView(container)
+            } catch (_: IllegalArgumentException) {
+                // A sobreposição já pode ter sido removida pelo Android.
+            }
+        }
+        floatingContainer = null
+        overlayParams = null
+        mainButton = null
+        closeButton = null
     }
 
     private fun startAutomation() {
@@ -106,13 +214,13 @@ class TikTokUnfollowService : AccessibilityService() {
 
     private fun updateButtonLabel() {
         val maxLimit = ServicePrefs.getMaxLimit(this)
-        floatingButton?.post {
-            floatingButton?.text = if (isRunning) {
+        mainButton?.post {
+            mainButton?.text = if (isRunning) {
                 "Pausar ($unfollowedCount/$maxLimit)"
             } else {
                 "Iniciar ($unfollowedCount)"
             }
-            floatingButton?.setBackgroundColor(
+            mainButton?.setBackgroundColor(
                 Color.parseColor(if (isRunning) "#2E7D32" else "#E91E63")
             )
         }
