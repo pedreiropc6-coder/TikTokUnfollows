@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TikTok Unfollow Helper</string>
-    <string name="accessibility_service_label">TikTok Unfollow Helper</string>
+    <string name="app_name">Assistente de Unfollow do TikTok</string>
+    <string name="accessibility_service_label">Assistente de Unfollow do TikTok</string>
     <string name="accessibility_service_description">Lê os botões Seguindo/Amigos na sua lista de Seguindo do TikTok e executa toques e rolagem quando você acionar o botão flutuante.</string>
 </resources>
